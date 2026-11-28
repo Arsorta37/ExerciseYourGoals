@@ -52,7 +52,7 @@ CREATE TABLE eyg.ejercicio_en_rutina (
     ejercicio varchar(255) NOT NULL,
     rutina varchar(255) NOT NULL,
     usuario varchar(255) NOT NULL,
-    series  int NOT NULL DEFAULT 0 CHECK (series >= 0), -- aún no implementado (valor opcional que reescibe las series de ejercicio)
+    series  int NOT NULL DEFAULT 0 CHECK (series >= 0), -- valor opcional que reescibe las series de ejercicio
     orden int NOT NULL, -- posición del ejercicio en la rutina
     CONSTRAINT ejercicio_en_rutina_pk PRIMARY KEY (ejercicio, rutina, usuario),
     CONSTRAINT eer_ejercicio_fk FOREIGN KEY (ejercicio)
@@ -105,3 +105,39 @@ CREATE INDEX idx_sesion_rutina ON eyg.sesion_rutina(rutina, rutina_usr);
 CREATE INDEX idx_rutina_diaria ON eyg.rutina_diaria(rutina, rutina_usr);
 CREATE INDEX idx_sesion_usuario_fecha ON eyg.sesion_rutina(usuario, fecha DESC);
 CREATE INDEX idx_serie_ejercicio ON eyg.serie(ejercicio);
+
+-- trigger para contar las sesiones de rutinas y rutinas diarias
+CREATE OR REPLACE FUNCTION eyg.fn_contar_sesion_terminada() RETURNS trigger AS $$
+BEGIN
+    -- Se deja de contar la versión antigua si estaba terminada (UPDATE o DELETE)
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN
+        IF OLD.terminada THEN
+            UPDATE eyg.rutina
+               SET num_realizada = GREATEST(num_realizada - 1, 0)
+             WHERE nombre = OLD.rutina AND usuario = OLD.rutina_usr;
+            UPDATE eyg.rutina_diaria
+               SET num_realizada = GREATEST(COALESCE(num_realizada, 0) - 1, 0)
+             WHERE fecha = OLD.fecha AND rutina = OLD.rutina AND rutina_usr = OLD.rutina_usr;
+        END IF;
+    END IF;
+
+    -- Se cuenta la versión nueva si está terminada (INSERT o UPDATE)
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN
+        IF NEW.terminada THEN
+            UPDATE eyg.rutina
+               SET num_realizada = num_realizada + 1
+             WHERE nombre = NEW.rutina AND usuario = NEW.rutina_usr;
+            UPDATE eyg.rutina_diaria
+               SET num_realizada = COALESCE(num_realizada, 0) + 1
+             WHERE fecha = NEW.fecha AND rutina = NEW.rutina AND rutina_usr = NEW.rutina_usr;
+        END IF;
+    END IF;
+
+    RETURN NULL; -- en un AFTER el valor de retorno se ignora
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_contar_sesion_terminada
+AFTER INSERT OR DELETE OR UPDATE OF terminada, rutina, rutina_usr, fecha
+ON eyg.sesion_rutina
+FOR EACH ROW EXECUTE FUNCTION eyg.fn_contar_sesion_terminada();
