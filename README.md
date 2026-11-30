@@ -28,7 +28,9 @@ docker compose up -d --build web   # 3. levanta la web
 ### 4º Abrir http://localhost:8080 en el navegador.
 
 
-### 5º Puedes iniciar sesión en la cuenta ADMIN con la contraseña "eyg_admin", con la que puedes crear más rutinas globales, ejercicios y administradores.
+### 5º Puedes iniciar sesión en la cuenta con correo "ADMIN" con la contraseña "eyg_admin"
+
+Con esta cuenta puedes crear más rutinas globales, ejercicios, administradores y rutinas diarias.
 
 (Recuerda cambiar la contraseña de ADMIN en cuanto inicies sesión)
 
